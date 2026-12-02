@@ -205,7 +205,8 @@ fn rounded_clip_preserves_every_primitive_lane_and_feathers() {
     let mut renderer = Renderer::new(&gpu.device, format);
     let target = Offscreen::with_format(&gpu.device, 64, 48, format);
     let mut atlas = crate::text::TextSystem::default().atlas;
-    for y in 0..48 { atlas.data[y * crate::text::ATLAS_SIZE as usize..y * crate::text::ATLAS_SIZE as usize + 64].fill(128); }
+    let atlas_data = atlas.ensure_data();
+    for y in 0..48 { atlas_data[y * crate::text::ATLAS_SIZE as usize..y * crate::text::ATLAS_SIZE as usize + 64].fill(128); }
     atlas.dirty = Some((0, 48));
     let mut images = crate::pixels::ImageAtlas::default();
     let image = crate::pixels::Pixels::new(); image.set(1, 1, vec![80, 160, 240, 200]);

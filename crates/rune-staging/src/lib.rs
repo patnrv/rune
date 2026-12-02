@@ -216,6 +216,15 @@ impl Staging {
     pub fn stats(&self) -> Stats {
         self.lock().stats
     }
+
+    /// Releases pooled free staging buffers so an idle or occluded window holds
+    /// no unused mapped GPU upload memory.
+    pub fn trim_free(&self) {
+        let mut inner = self.lock();
+        inner.receive();
+        inner.free.clear();
+        inner.free.shrink_to_fit();
+    }
 }
 
 impl Inner {

@@ -187,11 +187,34 @@ pub struct Atlas {
 impl Atlas {
     /// Marks every row for upload (a new texture, e.g. after the window's format changed).
     pub fn invalidate(&mut self) {
-        self.dirty = Some((0, ATLAS_SIZE));
+        if !self.data.is_empty() {
+            self.dirty = Some((0, ATLAS_SIZE));
+        }
         for page in &mut self.pages {
             page.dirty = Some((0, ATLAS_SIZE));
         }
         self.resident_caches.clear();
+    }
+
+    /// Drops CPU glyph atlas backing buffers and cached placements (e.g. when a
+    /// closed window releases its GPU resources). Re-allocates lazily on next draw.
+    pub fn release_storage(&mut self) {
+        self.data = Vec::new();
+        self.dirty = None;
+        self.pages = Vec::new();
+        self.resident_caches.clear();
+        self.map.clear();
+        self.icons.clear();
+        self.clock += 1;
+        self.shelf.reset(self.clock);
+    }
+
+    /// Allocates page 0's `ATLAS_SIZE × ATLAS_SIZE` alpha buffer on first use.
+    pub fn ensure_data(&mut self) -> &mut [u8] {
+        if self.data.is_empty() {
+            self.data = vec![0; (ATLAS_SIZE * ATLAS_SIZE) as usize];
+        }
+        &mut self.data
     }
 
     /// Number of allocated 2048×2048 shelf pages (at least 1).
@@ -220,7 +243,7 @@ impl Atlas {
 
     pub(super) fn new() -> Self {
         Atlas {
-            data: vec![0; (ATLAS_SIZE * ATLAS_SIZE) as usize],
+            data: Vec::new(),
             dirty: None,
             resident_caches: HashMap::new(),
             pages: Vec::new(),
@@ -357,6 +380,9 @@ impl Atlas {
 
     pub(super) fn put(&mut self, w: u32, h: u32, src: &[u8], left: i32, top: i32) -> Option<AtlasGlyph> {
         let (page, ax, ay) = self.alloc(w, h)?;
+        if page == 0 && self.data.is_empty() {
+            self.data = vec![0; (ATLAS_SIZE * ATLAS_SIZE) as usize];
+        }
         let (data, dirty) = if page == 0 {
             (&mut self.data, &mut self.dirty)
         } else {
@@ -384,5 +410,29 @@ impl Atlas {
         self.rasterized += 1;
         self.touch(page as u16, w * h);
         Some(AtlasGlyph { page: page as u16, x: ax, y: ay, w, h, left, top })
+    }
+}
+
+#[cfg(test)]
+mod lazy_storage_tests {
+    use super::*;
+
+    #[test]
+    fn atlas_allocates_lazily_and_releases_storage() {
+        let mut atlas = Atlas::new();
+        assert!(atlas.data.is_empty(), "new atlas should not allocate 4 MiB eagerly");
+        atlas.invalidate();
+        assert!(atlas.dirty.is_none());
+
+        let glyph = atlas.put(2, 2, &[255; 4], 0, 0).expect("glyph placed");
+        assert_eq!(glyph.page, 0);
+        assert_eq!(atlas.data.len(), (ATLAS_SIZE * ATLAS_SIZE) as usize);
+        assert!(atlas.dirty.is_some());
+
+        atlas.release_storage();
+        assert!(atlas.data.is_empty());
+        assert_eq!(atlas.data.capacity(), 0);
+        assert!(atlas.pages.is_empty());
+        assert!(atlas.dirty.is_none());
     }
 }

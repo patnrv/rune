@@ -287,6 +287,13 @@ impl ImageAtlas {
         for page in &mut self.pages { page.dirty = Some((0, page.height)); }
     }
 
+    /// Releases all CPU image atlas pages and slots (e.g. when a closed window
+    /// drops its GPU resources). Pages re-populate lazily on next draw.
+    pub fn release_storage(&mut self) {
+        self.pages = Vec::new();
+        self.slots.clear();
+    }
+
     fn allocate(&mut self, w: u32, h: u32) -> (usize, u32, u32) {
         for (i, page) in self.pages.iter_mut().enumerate() {
             if page.data.is_empty() { *page = ImagePage::new(w, h); }

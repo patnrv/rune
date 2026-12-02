@@ -219,6 +219,14 @@ impl BackdropBlur {
         }
     }
 
+    /// Drops the multi-mip blur pyramid and backdrop bindings when no backdrop
+    /// blur is active, keeping compiled pipelines warm for instant reuse.
+    pub(super) fn release_scratch(&mut self) {
+        self.pyramid = None;
+        self.first.clear();
+        self.records.clear();
+    }
+
     pub(super) fn ensure_composite(&mut self, device: &wgpu::Device, format: wgpu::TextureFormat) {
         if self.composites.iter().any(|(f, _)| *f == format) { return; }
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

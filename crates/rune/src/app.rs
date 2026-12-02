@@ -41,6 +41,7 @@ pub struct App<S: 'static> {
     argv: Option<Vec<String>>,
     pub(crate) open: bool,
     pub(crate) release_gpu: bool,
+    pub(crate) max_frame_latency: u32,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) accessory: bool,
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -86,6 +87,7 @@ impl<S: 'static> App<S> {
             argv: None,
             open: true,
             release_gpu: false,
+            max_frame_latency: 2,
             accessory: false,
             standard_menus: false,
             keep_running: false,
@@ -299,6 +301,15 @@ impl<S: 'static> App<S> {
     /// recreates them, which costs a device creation.
     pub fn release_gpu_when_closed(mut self) -> Self {
         self.release_gpu = true;
+        self
+    }
+
+    /// Sets the surface's `desired_maximum_frame_latency` (`1` = double-buffered,
+    /// `2` = triple-buffered default). Passing `1` on macOS keeps two Metal
+    /// drawables instead of three, saving one full-window IOSurface (~15–25 MB
+    /// on Retina displays).
+    pub fn max_frame_latency(mut self, latency: u32) -> Self {
+        self.max_frame_latency = latency.clamp(1, 2);
         self
     }
 

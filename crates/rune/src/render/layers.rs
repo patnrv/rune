@@ -30,7 +30,7 @@ mod continuous_corner_tests;
 pub(super) struct Layers {
     plan: Vec<Layer>,
     pub targets: Vec<Option<Target>>,
-    retained: Vec<Target>,
+    pub(super) retained: Vec<Target>,
     stack: Vec<usize>,
     pipelines: Vec<(wgpu::TextureFormat, wgpu::RenderPipeline)>,
     pub additive: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,

@@ -338,6 +338,7 @@ struct Host<S: 'static> {
     /// When it last hid, in `reopen::stamp` order.
     hidden_at: Option<u64>,
     release_gpu: bool,
+    max_frame_latency: u32,
     open_at_start: bool,
     /// `App::float_on_open`: each window maps at a fixed size, then takes its own limits.
     #[cfg_attr(not(all(unix, not(target_os = "macos"), not(target_os = "ios"), not(target_os = "android"))), allow(dead_code))]
@@ -405,7 +406,8 @@ impl<S: 'static> Host<S> {
         let waker: Waker = Arc::new(move || {
             let _ = proxy.send_event(WakeEvent::App(slot));
         });
-        let (open, keep_running, on_close, release_gpu) = (app.open, app.keep_running, app.on_close, app.release_gpu);
+        let (open, keep_running, on_close, release_gpu, max_frame_latency) =
+            (app.open, app.keep_running, app.on_close, app.release_gpu, app.max_frame_latency);
         let on_reopen = app.on_reopen;
         #[cfg(target_os = "macos")]
         let present_log = args.trace.as_ref().map(|_| Arc::default());
@@ -487,6 +489,7 @@ impl<S: 'static> Host<S> {
             _open_urls: None,
             hidden_at: None,
             release_gpu,
+            max_frame_latency,
             open_at_start: open,
             float_on_open,
             shared,
@@ -846,6 +849,7 @@ impl<S: 'static> Host<S> {
         let phys = window.inner_size();
         let (mut config, translucent) = surface_config(&surface, adapter, (phys.width, phys.height), self.rt.srgb_blend())
             .ok_or("the GPU adapter can't present to this window")?;
+        config.desired_maximum_frame_latency = self.max_frame_latency;
         #[cfg(target_os = "macos")]
         let launch_drawables = LaunchDrawables::cap(&mut config);
         if self.options.transparent {

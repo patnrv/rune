@@ -100,6 +100,18 @@ impl Renderer {
         if let Some(s) = &self.uploads.staging { s.submit(); }
     }
 
+    /// Drops transient GPU textures and free staging chunks when a window is
+    /// occluded or minimized, keeping compiled pipelines and active atlases.
+    pub fn trim_idle_gpu(&mut self) {
+        self.backdrops.clear();
+        if let Some(blur) = &mut self.backdrop_blur {
+            blur.release_scratch();
+        }
+        self.layers.retained.clear();
+        if let Some(s) = &self.uploads.staging { s.trim_free(); }
+        if let Some(s) = &self.uploads.frame_writes { s.trim_free(); }
+    }
+
     /// Readies the frame's `encoder` for submission: submits pending uploads ahead of it, and
     /// seals the compositor's writes recorded into it.
     pub(crate) fn before_submit(&self, encoder: &mut wgpu::CommandEncoder) {
@@ -198,7 +210,11 @@ impl Renderer {
             self.uploads.lost.0 = staging.lost();
             self.resend_uploads(atlas);
         }
-        if let Some(rows) = atlas.dirty.take() { Self::write_rows(&staging, &self.atlas, &atlas.data, rows); }
+        if let Some(rows) = atlas.dirty.take() {
+            if !atlas.data.is_empty() {
+                Self::write_rows(&staging, &self.atlas, &atlas.data, rows);
+            }
+        }
         let mut atlas_changed = self.atlas_pages.len() > atlas.pages.len();
         self.atlas_pages.truncate(atlas.pages.len());
         for (index, page) in atlas.pages.iter_mut().enumerate() {
@@ -246,6 +262,13 @@ impl Renderer {
             }
             if self.layers.targets.iter().any(Option::is_some) {
                 self.ensure_backdrop(device, layers::FORMAT, viewport);
+            }
+        } else {
+            // Release full-viewport backdrop textures and blur pyramids once no
+            // backdrop effect is on screen, keeping compiled pipelines warm.
+            self.backdrops.clear();
+            if let Some(blur) = &mut self.backdrop_blur {
+                blur.release_scratch();
             }
         }
         self.prepare_backdrop_blur(device, queue, viewport);

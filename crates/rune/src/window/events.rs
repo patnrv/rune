@@ -228,7 +228,7 @@ impl<S: 'static> Host<S> {
         };
         if stops { self.land_frame(); }
         if matches!(event, WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }) { self.sync_origin(); }
-        let (Some(l), Some((gpu, ..))) = (self.win.as_mut(), self.gpu.as_ref()) else { return };
+        let (Some(l), Some((gpu, renderer))) = (self.win.as_mut(), self.gpu.as_mut()) else { return };
         let rt = &mut self.rt;
         let scale = l.window.scale_factor() as f32;
         let chrome = self.chrome;
@@ -323,6 +323,7 @@ impl<S: 'static> Host<S> {
                     self.secure_input.set(false);
                     l.stop_pacing();
                     rt.cancel_timer_frame();
+                    renderer.trim_idle_gpu();
                     self.idle = true; return;
                 }
                 rt.set_titlebar_inset(place_chrome(&l.window, chrome));

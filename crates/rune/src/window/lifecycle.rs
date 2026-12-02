@@ -290,8 +290,8 @@ impl<S: 'static> Host<S> {
             self.native_handle.native.ready.store(false, Ordering::Release);
             self.native_handle.native.number.store(0, Ordering::Release);
             self.gpu = None;
-            self.rt.text.atlas.invalidate();
-            self.rt.images.invalidate();
+            self.rt.text.atlas.release_storage();
+            self.rt.images.release_storage();
         } else if is_wayland(event_loop) {
             // Wayland has no hidden toplevel: unmap by destroying, recreate on open.
             self.win = None;

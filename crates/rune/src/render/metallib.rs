@@ -707,9 +707,10 @@ pub(super) const UBER_WGSL_BLAKE3: &str = \"{wgsl_hash}\";", uber_abi_hash());
                 renderer.set_srgb_blend(srgb_blend);
 
                 let mut text = TextSystem::default();
+                let atlas_data = text.atlas.ensure_data();
                 for y in 0..16u32 {
                     for x in 0..16u32 {
-                        text.atlas.data[(y * ATLAS_SIZE + x) as usize] =
+                        atlas_data[(y * ATLAS_SIZE + x) as usize] =
                             ((x * 15 + y * 9) & 0xff) as u8;
                     }
                 }
